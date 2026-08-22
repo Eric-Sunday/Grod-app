@@ -1,0 +1,290 @@
+@import "tailwindcss";
+
+/* ================================================================
+   GROD DESIGN SYSTEM â€” CORE TOKENS & UTILITIES
+   Production-grade health-tech visual language
+   ================================================================ */
+
+:root {
+  /* â”€â”€ 1. Color Palette: Brand (Warm Health Teal) â”€â”€ */
+  --clr-brand-50:  #f0faf7;
+  --clr-brand-100: #d4f2ea;
+  --clr-brand-200: #a7e4d4;
+  --clr-brand-300: #6eccb8;
+  --clr-brand-400: #3db49c;
+  --clr-brand-500: #1a8f7b;   /* Primary Brand */
+  --clr-brand-600: #137363;
+  --clr-brand-700: #0f5c4f;
+  --clr-brand-800: #0c473e;
+  --clr-brand-900: #08302a;
+  --clr-brand-950: #041f1b;
+
+  /* â”€â”€ 2. Accent: Neural Violet / Aura â”€â”€ */
+  --clr-accent-50:  #f6f4fe;
+  --clr-accent-100: #ede9fd;
+  --clr-accent-200: #ddd5fb;
+  --clr-accent-300: #c2b4f8;
+  --clr-accent-400: #a48df3;
+  --clr-accent-500: #8865ec;
+  --clr-accent-600: #7445df;
+  --clr-accent-700: #6233c7;
+  --clr-accent-800: #512aa6;
+
+  /* â”€â”€ 3. Maternal / Warm Care: Terra & Rose Gold â”€â”€ */
+  --clr-care-50:   #fef7f2;
+  --clr-care-100:  #fdece0;
+  --clr-care-200:  #fbd7c0;
+  --clr-care-300:  #f7ba96;
+  --clr-care-400:  #f29668;
+  --clr-care-500:  #e7733f;
+  --clr-care-600:  #cc5729;
+
+  /* â”€â”€ 4. Neutrals: Warm Mineral Stone â”€â”€ */
+  --clr-neutral-0:   #ffffff;
+  --clr-neutral-50:  #fbfbf9;
+  --clr-neutral-100: #f4f3f0;
+  --clr-neutral-150: #eceae5;
+  --clr-neutral-200: #e2dfd9;
+  --clr-neutral-300: #cfcbbf;
+  --clr-neutral-400: #a6a092;
+  --clr-neutral-500: #787265;
+  --clr-neutral-600: #595449;
+  --clr-neutral-700: #423e35;
+  --clr-neutral-800: #2c2923;
+  --clr-neutral-900: #1a1814;
+  --clr-neutral-950: #0d0c0a;
+
+  /* â”€â”€ 5. Semantic System â”€â”€ */
+  --clr-success-bg: #ecfdf5;
+  --clr-success:    #059669;
+  --clr-success-fg: #065f46;
+
+  --clr-warning-bg: #fffbeb;
+  --clr-warning:    #d97706;
+  --clr-warning-fg: #92400e;
+
+  --clr-error-bg:   #fef2f2;
+  --clr-error:      #dc2626;
+  --clr-error-fg:   #991b1b;
+
+  --clr-info-bg:    #eff6ff;
+  --clr-info:       #2563eb;
+  --clr-info-fg:    #1e40af;
+
+  /* â”€â”€ 6. Surface & Background Tokens â”€â”€ */
+  --surface-page:       #f7f6f3;
+  --surface-card:       #ffffff;
+  --surface-raised:     #ffffff;
+  --surface-elevated:   #ffffff;
+  --surface-subtle:     #f1efe9;
+  --surface-overlay:    rgba(26, 24, 20, 0.04);
+  --surface-glass:      rgba(255, 255, 255, 0.82);
+
+  /* â”€â”€ 7. Text Tokens â”€â”€ */
+  --text-primary:    #1a1814;
+  --text-secondary:  #595449;
+  --text-tertiary:   #8a8375;
+  --text-muted:      #a6a092;
+  --text-inverse:    #ffffff;
+  --text-brand:      var(--clr-brand-600);
+
+  /* â”€â”€ 8. Border Tokens â”€â”€ */
+  --border-faint:   rgba(26, 24, 20, 0.05);
+  --border-subtle:  rgba(26, 24, 20, 0.08);
+  --border-default: rgba(26, 24, 20, 0.14);
+  --border-strong:  rgba(26, 24, 20, 0.24);
+  --border-brand:   var(--clr-brand-400);
+
+  /* â”€â”€ 9. Shadow & Elevation System â”€â”€ */
+  --shadow-xs: 0 1px 2px rgba(26, 24, 20, 0.04);
+  --shadow-sm: 0 1px 3px rgba(26, 24, 20, 0.06), 0 1px 2px rgba(26, 24, 20, 0.04);
+  --shadow-md: 0 4px 10px rgba(26, 24, 20, 0.06), 0 2px 4px rgba(26, 24, 20, 0.03);
+  --shadow-lg: 0 10px 25px -3px rgba(26, 24, 20, 0.08), 0 4px 6px -2px rgba(26, 24, 20, 0.04);
+  --shadow-xl: 0 20px 40px -4px rgba(26, 24, 20, 0.10), 0 8px 16px -4px rgba(26, 24, 20, 0.04);
+  --shadow-brand: 0 10px 30px -5px rgba(26, 143, 123, 0.30);
+  --shadow-care:  0 10px 30px -5px rgba(231, 115, 63, 0.25);
+
+  /* â”€â”€ 10. Border Radius System â”€â”€ */
+  --radius-xs:   4px;
+  --radius-sm:   8px;
+  --radius-md:   12px;
+  --radius-lg:   18px;
+  --radius-xl:   24px;
+  --radius-2xl:  32px;
+  --radius-full: 9999px;
+
+  /* â”€â”€ 11. Typography Scale â”€â”€ */
+  --font-display: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-sans:    var(--font-inter), system-ui, -apple-system, sans-serif;
+
+  /* â”€â”€ 12. Easing & Timing â”€â”€ */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast:    150ms;
+  --dur-base:    240ms;
+  --dur-slow:    400ms;
+}
+
+/* â”€â”€ Dark Mode Overrides â”€â”€ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-page:       #0e1210;
+    --surface-card:       #151a17;
+    --surface-raised:     #1c2420;
+    --surface-elevated:   #232d28;
+    --surface-subtle:     #121614;
+    --surface-overlay:    rgba(255, 255, 255, 0.04);
+    --surface-glass:      rgba(21, 26, 23, 0.85);
+
+    --text-primary:    #f4f3ef;
+    --text-secondary:  #a1ada6;
+    --text-tertiary:   #687870;
+    --text-muted:      #4a5750;
+    --text-brand:      var(--clr-brand-300);
+
+    --border-faint:   rgba(244, 243, 239, 0.05);
+    --border-subtle:  rgba(244, 243, 239, 0.09);
+    --border-default: rgba(244, 243, 239, 0.15);
+    --border-strong:  rgba(244, 243, 239, 0.28);
+
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.5);
+    --shadow-md: 0 4px 10px rgba(0,0,0,0.55);
+    --shadow-lg: 0 10px 25px rgba(0,0,0,0.65);
+    --shadow-xl: 0 20px 40px rgba(0,0,0,0.75);
+    --shadow-brand: 0 10px 30px -5px rgba(26, 143, 123, 0.45);
+  }
+}
+
+/* ================================================================
+   BASE STYLES & RESET
+   ================================================================ */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  height: 100%;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-height: 100%;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  background-color: var(--surface-page);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Focus Visible */
+:focus-visible {
+  outline: 2px solid var(--clr-brand-500);
+  outline-offset: 3px;
+  border-radius: var(--radius-xs);
+}
+
+::selection {
+  background: var(--clr-brand-200);
+  color: var(--clr-brand-950);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: var(--radius-full);
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ================================================================
+   GROD ORB KEYFRAME ANIMATIONS
+   ================================================================ */
+@keyframes orb-ambient-float {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-8px) scale(1.02);
+  }
+}
+
+@keyframes orb-breathe-glow {
+  0%, 100% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes orb-pulse-listening {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 40px rgba(136, 101, 236, 0.4), 0 0 80px rgba(26, 143, 123, 0.3);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 60px rgba(136, 101, 236, 0.7), 0 0 110px rgba(26, 143, 123, 0.5);
+  }
+}
+
+@keyframes orb-thinking-spin {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.03);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes orb-responding-wave {
+  0%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 35px rgba(26, 143, 123, 0.6));
+  }
+  50% {
+    transform: scale(1.05);
+    filter: drop-shadow(0 0 55px rgba(110, 204, 184, 0.9));
+  }
+}
+
+@keyframes dot-ping-soft {
+  0% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.25); opacity: 0.3; }
+  100% { transform: scale(0.95); opacity: 0.8; }
+}
+
+@keyframes fade-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fade-slide-up var(--dur-slow) var(--ease-smooth) both;
+}
