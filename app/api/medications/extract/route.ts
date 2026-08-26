@@ -1,4 +1,4 @@
-/**
+﻿/**
  * app/api/medications/extract/route.ts
  * POST /api/medications/extract
  *
@@ -14,11 +14,13 @@
  * CRITICAL SAFETY: Gemini must NOT invent missing fields.
  * If unreadable -> marked null / unclear.
  * User must explicitly confirm before anything is saved.
+ *
+ * SDK: @google/genai (v2.x)
  */
 
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenAI } from "@google/genai";
 import type { PrescriptionExtractionResult, ExtractedPrescriptionMedication } from "@/types";
 
 export const maxDuration = 45;
@@ -113,26 +115,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({
+    // @google/genai v2.x API
+    const ai = new GoogleGenAI({ apiKey });
+
+    const result = await ai.models.generateContent({
       model: "gemini-2.0-flash",
-      systemInstruction: PRESCRIPTION_EXTRACTION_SYSTEM_PROMPT,
-      generationConfig: {
+      config: {
+        systemInstruction: PRESCRIPTION_EXTRACTION_SYSTEM_PROMPT,
         responseMimeType: "application/json",
       },
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              inlineData: {
+                data: base64Data,
+                mimeType: cleanMimeType,
+              },
+            },
+            { text: "Analyze this prescription image and return structured medication data in JSON." },
+          ],
+        },
+      ],
     });
 
-    const result = await model.generateContent([
-      {
-        inlineData: {
-          data: base64Data,
-          mimeType: cleanMimeType,
-        },
-      },
-      "Analyze this prescription image and return structured medication data in JSON.",
-    ]);
-
-    const rawText = result.response.text();
+    const rawText = result.text;
     if (!rawText) {
       return NextResponse.json(
         { error: "Could not analyze the image. Please try again with a clearer picture." },
