@@ -9,6 +9,7 @@ import type {
   PregnancyProfile,
   PregnancySymptom,
   PregnancyNote,
+  PregnancyContext,
   VoiceState,
   MedicationRecord,
 } from "@/types";
@@ -71,7 +72,7 @@ export function GrodDashboard() {
   const [isScanModalOpen, setIsScanModalOpen] = useState(false);
   const [isManualMedModalOpen, setIsManualMedModalOpen] = useState(false);
   const [chat, setChat] = useState<ChatState>({ messages: [], isLoading: false, error: null });
-  const [inputValue, setInputValue] = useState("");
+    const [inputValue, setInputValue] = useState("");
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   // Restore collapsed sidebar state from localStorage
@@ -97,7 +98,6 @@ export function GrodDashboard() {
       return next;
     });
   }, []);
-
   const [pregnancyInput, setPregnancyInput] = useState("");
   const lastUserMessageRef = useRef<string>("");
 
@@ -198,49 +198,42 @@ export function GrodDashboard() {
       let data: { message?: ChatMessage; error?: string };
       try { data = await response.json(); } catch { throw new Error("Invalid response from server."); }
       if (!response.ok) throw new Error((data as { error?: string }).error ?? "Something went wrong.");
-
-      const aiMsg = (data as { message: ChatMessage }).message;
-      setChat((prev) => ({ messages: [...prev.messages, aiMsg], isLoading: false, error: null }));
+      if (!data.message || typeof data.message.content !== "string") throw new Error("Unexpected response format.");
+      const replyMessage = data.message;
+      setChat((prev) => ({ messages: [...prev.messages, replyMessage], isLoading: false, error: null }));
       setOrbState("responding");
-
-      if (autoSpeakVoice) {
-        handleSpeakText(aiMsg.content);
-      } else {
-        setVoiceState("idle");
-        setTimeout(() => setOrbState("ready"), 1200);
-      }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Could not reach Grod. Please try again.";
-      setChat((prev) => ({ ...prev, isLoading: false, error: msg }));
-      setOrbState("ready");
+      if (autoSpeakVoice) { handleSpeakText(replyMessage.content, chat.messages.length + 1); }
+      else { setVoiceState("idle"); setTimeout(() => setOrbState("ready"), 2500); }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Sorry, I could not respond right now. Please try again.";
+      setChat((prev) => ({ messages: prev.messages, isLoading: false, error: msg }));
       setVoiceState("idle");
+      setOrbState("ready");
     }
   }, [chat.messages, activeMode, profile, medications, autoSpeakVoice, handleSpeakText]);
 
   const startVoiceInput = useCallback(() => {
     setVoiceError(null);
     setLiveTranscript("");
+    stopSpeaking();
     const recognizer = createSpeechRecognizer({
-      onTranscript: (text: string, isFinal: boolean) => {
-        setLiveTranscript(text);
-        if (isFinal && text.trim().length > 0) {
-          sendMessage(text.trim(), activeMode === "pregnancyTrack");
-          setVoiceState("idle");
-          setOrbState("ready");
+      onStart: () => { setVoiceState("listening"); setOrbState("listening"); },
+      onTranscript: (transcript, isFinal) => {
+        setLiveTranscript(transcript);
+        if (isFinal && transcript.trim().length > 0) {
+          setVoiceState("processing");
+          sendMessage(transcript.trim(), activeMode === "pregnancyTrack");
         }
       },
-      onError: (err: string) => {
-        setVoiceError(`Voice error: ${err}`);
-        setVoiceState("idle");
+      onError: (errMsg) => {
+        setVoiceError(errMsg);
+        setVoiceState("error");
         setOrbState("ready");
-      },
-      onStart: () => {
-        setVoiceState("listening");
-        setOrbState("listening");
+        setTimeout(() => setVoiceState("idle"), 4000);
       },
       onEnd: () => {
-        setVoiceState("idle");
-        setOrbState("ready");
+        setVoiceState((c) => (c === "listening" ? "idle" : c));
+        setOrbState((c) => (c === "listening" ? "ready" : c));
       },
     });
     recognizerRef.current = recognizer;
@@ -269,17 +262,11 @@ export function GrodDashboard() {
     setActiveMode(page === "health-profile" ? "pregnancyTrack" : "general");
   }, []);
 
-  const handleClearChat = useCallback(() => {
-    setChat({ messages: [], isLoading: false, error: null });
-    setOrbState("ready");
-    setVoiceState("idle");
-  }, []);
-
   const hasMessages = chat.messages.length > 0;
 
-  /* Sub-renderers */
+  /* ─── Sub-renderers ──────────────────────────────────────────────── */
   const renderMedicationsPage = () => (
-    <div className="flex flex-col gap-5 w-full max-w-full">
+    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <MedicationDashboard
         medications={medications}
         onOpenScanModal={() => setIsScanModalOpen(true)}
@@ -291,22 +278,22 @@ export function GrodDashboard() {
   );
 
   const renderHealthProfilePage = () => (
-    <div className="flex flex-col gap-6 w-full max-w-full">
+    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       <div>
-        <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight mb-1">Health Profile</h2>
-        <p className="text-xs sm:text-sm text-white/40">Pregnancy tracking and personal health information.</p>
+        <h2 style={{ fontSize: 22, fontWeight: 800, color: "#fff", letterSpacing: "-0.02em", marginBottom: 6 }}>Health Profile</h2>
+        <p style={{ fontSize: 14, color: "rgba(255,255,255,0.40)" }}>Pregnancy tracking and personal health information.</p>
       </div>
 
       <PregnancyHeader profile={profile} onEditProfile={() => setIsOnboardingOpen(true)} />
 
-      <div className="flex flex-wrap gap-2.5">
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
         {[
-          { id: "profile", label: "🗓️  Edit Due Date" },
-          { id: "scan", label: "📷 Scan Prescription" },
+          { id: "profile", label: "⚙  Edit Due Date" },
+          { id: "scan", label: "📸 Scan Prescription" },
         ].map((act) => (
           <button key={act.id} type="button"
             onClick={() => act.id === "profile" ? setIsOnboardingOpen(true) : setIsScanModalOpen(true)}
-            className="px-4 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white/70 hover:text-white hover:bg-white/[0.08] text-xs sm:text-sm font-semibold transition cursor-pointer">
+            style={{ padding: "9px 16px", borderRadius: 10, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.65)", fontSize: 13, fontWeight: 600, cursor: "pointer", transition: "all 150ms ease" }}>
             {act.label}
           </button>
         ))}
@@ -314,15 +301,15 @@ export function GrodDashboard() {
 
       <PregnancyWeekCard currentWeek={profile.gestationalAgeWeeks} />
 
-      <div className="p-4 sm:p-5 rounded-2xl bg-emerald-500/[0.05] border border-emerald-500/20">
-        <p className="text-[11px] font-bold text-emerald-400 mb-3 tracking-wider uppercase">
+      <div style={{ padding: "22px", borderRadius: 16, background: "rgba(16,185,129,0.05)", border: "1px solid rgba(16,185,129,0.18)" }}>
+        <p style={{ fontSize: 12, fontWeight: 700, color: "#10b981", marginBottom: 14, letterSpacing: "0.06em", textTransform: "uppercase" }}>
           Ask Grod — Week {profile.gestationalAgeWeeks} Context
         </p>
         <AskGrodInput value={pregnancyInput} onChange={setPregnancyInput}
           onSubmit={(q) => { setActivePage("home"); sendMessage(q, true); }}
-          placeholder={`Ask about week ${profile.gestationalAgeWeeks}, medications or symptoms.`}
+          placeholder={`Ask about week ${profile.gestationalAgeWeeks}, medications or symptoms…`}
           isLoading={chat.isLoading} voiceState={voiceState} onStartVoice={startVoiceInput} onStopVoice={stopVoiceInput} liveTranscript={liveTranscript} />
-        <div className="flex flex-wrap gap-2 mt-3">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
           {[
             { id: "p-week", label: "Expectations", prompt: "What should I expect at my current gestational week?" },
             { id: "p-tired", label: "Tiredness", prompt: "Why am I feeling tired and how can I safely manage energy?" },
@@ -331,7 +318,7 @@ export function GrodDashboard() {
           ].map((p) => (
             <button key={p.id} type="button"
               onClick={() => { setActivePage("home"); sendMessage(p.prompt, true); }}
-              className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-white/60 hover:text-white text-xs font-medium transition cursor-pointer">
+              style={{ padding: "6px 12px", borderRadius: 8, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.55)", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>
               {p.label}
             </button>
           ))}
@@ -340,20 +327,20 @@ export function GrodDashboard() {
 
       <PregnancyMetrics />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 16 }}>
         <SymptomTracker symptoms={symptoms} onAddSymptom={handleAddSymptom} />
         <PregnancyNotes notes={notes} onAddNote={handleAddNote} />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 16 }}>
         <AntenatalCard />
         <DailyCheckIn />
       </div>
 
       <GrodInsight />
 
-      <footer className="pt-5 border-t border-white/[0.06] text-center">
-        <p className="text-[11px] text-white/25">
+      <footer style={{ paddingTop: 20, borderTop: "1px solid rgba(255,255,255,0.06)", textAlign: "center" }}>
+        <p style={{ fontSize: 11, color: "rgba(255,255,255,0.22)" }}>
           Grod provides general wellness education. Always consult your obstetrician or doctor for medical decisions.
         </p>
       </footer>
@@ -361,64 +348,30 @@ export function GrodDashboard() {
   );
 
   const renderHomeChatState = () => (
-    <div className="flex flex-col h-[calc(100vh-140px)] min-h-[460px] w-full max-w-4xl mx-auto">
-      {/* Conversation Top Header */}
-      <div className="flex items-center justify-between pb-3.5 mb-3 border-b border-white/[0.06] flex-shrink-0">
-        <div className="flex items-center gap-3">
-          <GrodOrb state={orbState} size={34} showBadge={false} />
+    <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 140px)", minHeight: 400 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20, paddingBottom: 16, borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <GrodOrb state={orbState} size={36} showBadge={false} />
           <div>
-            <p className="text-sm font-bold text-white leading-tight">Grod AI Companion</p>
-            <p className="text-[11px] text-white/40">
-              {chat.isLoading ? "Thinking..." : voiceState === "speaking" ? "Speaking..." : "Health & Medication Guidance"}
+            <p style={{ fontSize: 14, fontWeight: 700, color: "#fff" }}>Grod</p>
+            <p style={{ fontSize: 11, color: "rgba(255,255,255,0.35)" }}>
+              {chat.isLoading ? "Thinking…" : voiceState === "speaking" ? "Speaking…" : "AI Health & Medication Companion"}
             </p>
           </div>
         </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleClearChat}
-            className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-white/60 hover:text-white text-xs font-semibold transition cursor-pointer"
-          >
-            New Query
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsScanModalOpen(true)}
-            className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 hover:bg-emerald-500/20 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
-          >
-            <span>📷</span>
-            <span className="hidden sm:inline">Scan Rx</span>
-          </button>
-        </div>
+        <button type="button" onClick={() => setIsScanModalOpen(true)}
+          style={{ padding: "7px 13px", borderRadius: 9, background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.20)", color: "#10b981", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+          📸 Scan Rx
+        </button>
       </div>
-
-      {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden mb-3 pr-1 w-full max-w-full">
-        <ChatMessageList
-          messages={chat.messages}
-          isLoading={chat.isLoading}
-          error={chat.error}
-          onRetry={handleRetry}
-          onSpeakMessage={(text) => handleSpeakText(text)}
-          speakingMessageIndex={speakingMessageIndex}
-          onStopSpeaking={handleStopSpeaking}
-        />
+      <div style={{ flex: 1, overflowY: "auto", marginBottom: 16 }}>
+        <ChatMessageList messages={chat.messages} isLoading={chat.isLoading} error={chat.error} onRetry={handleRetry}
+          onSpeakMessage={(text) => handleSpeakText(text)} speakingMessageIndex={speakingMessageIndex} onStopSpeaking={handleStopSpeaking} />
       </div>
-
-      {/* Persistent Composer Input */}
-      <div className="flex-shrink-0 pt-2 border-t border-white/[0.04] w-full">
-        <AskGrodInput
-          value={inputValue}
-          onChange={setInputValue}
-          onSubmit={(t) => sendMessage(t, false)}
-          isLoading={chat.isLoading}
-          voiceState={voiceState}
-          onStartVoice={startVoiceInput}
-          onStopVoice={stopVoiceInput}
-          liveTranscript={liveTranscript}
-        />
-        <p className="text-[10px] sm:text-[11px] text-center text-white/25 mt-2">
+      <div>
+        <AskGrodInput value={inputValue} onChange={setInputValue} onSubmit={(t) => sendMessage(t, false)}
+          isLoading={chat.isLoading} voiceState={voiceState} onStartVoice={startVoiceInput} onStopVoice={stopVoiceInput} liveTranscript={liveTranscript} />
+        <p style={{ fontSize: 10, textAlign: "center", color: "rgba(255,255,255,0.18)", marginTop: 8 }}>
           Grod provides health information, not clinical prescriptions. Always confirm dosages with your doctor.
         </p>
       </div>
@@ -426,107 +379,84 @@ export function GrodDashboard() {
   );
 
   const renderHomeEmptyState = () => (
-    <div className="w-full max-w-full">
-      <section className="text-center pt-8 sm:pt-14 pb-8 sm:pb-12 px-2">
-        <div className="mb-6 sm:mb-7 flex justify-center">
-          <GrodOrb state={orbState} size={100} showBadge />
+    <div>
+      <section style={{ textAlign: "center", paddingTop: 56, paddingBottom: 56 }}>
+        <div style={{ marginBottom: 28, display: "flex", justifyContent: "center" }}>
+          <GrodOrb state={orbState} size={104} showBadge />
         </div>
 
-        <div className="flex justify-center mb-4 sm:mb-5">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-status-pulse" />
-            <span className="text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-emerald-400">Ready to Help</span>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 20 }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 14px", borderRadius: 9999,
+            background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.20)" }}>
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#10b981", animation: "status-pulse 2s ease infinite" }} />
+            <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.10em", textTransform: "uppercase", color: "#10b981" }}>Ready to Help</span>
           </div>
         </div>
 
-        <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-tight leading-tight mb-3 sm:mb-4">
-          How can I <span className="text-emerald-400">help?</span>
+        <h2 style={{ fontSize: "clamp(36px,5vw,54px)", fontWeight: 800, color: "#fff", letterSpacing: "-0.03em", lineHeight: 1.1, marginBottom: 16 }}>
+          How can I <span style={{ color: "#10b981" }}>help?</span>
         </h2>
-        <p className="text-xs sm:text-sm md:text-base text-white/50 max-w-md mx-auto mb-6 sm:mb-8 leading-relaxed px-2">
+        <p style={{ fontSize: 15, color: "rgba(255,255,255,0.45)", maxWidth: 480, margin: "0 auto 36px", lineHeight: 1.6 }}>
           Ask anything about your medications, prescriptions, health, or scan a prescription photo.
         </p>
 
-        <div className="max-w-xl mx-auto mb-5 sm:mb-6 w-full">
-          <AskGrodInput
-            value={inputValue}
-            onChange={setInputValue}
-            onSubmit={(t) => sendMessage(t, false)}
-            placeholder="Ask Grod anything about your health..."
-            isLoading={chat.isLoading}
-            voiceState={voiceState}
-            onStartVoice={startVoiceInput}
-            onStopVoice={stopVoiceInput}
-            liveTranscript={liveTranscript}
-          />
+        <div style={{ maxWidth: 640, margin: "0 auto 24px" }}>
+          <AskGrodInput value={inputValue} onChange={setInputValue} onSubmit={(t) => sendMessage(t, false)}
+            placeholder="Ask Grod anything about your health…" isLoading={chat.isLoading} voiceState={voiceState}
+            onStartVoice={startVoiceInput} onStopVoice={stopVoiceInput} liveTranscript={liveTranscript} />
         </div>
 
-        <div className="flex flex-wrap justify-center gap-2 sm:gap-2.5 max-w-xl mx-auto w-full px-1">
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 10, maxWidth: 640, margin: "0 auto" }}>
           {[
             { id: "medication-info", label: "💊  Medication Info", prompt: "What is this medication used for?", pg: false },
             { id: "scan", label: "📷  Scan Prescription", prompt: "__SCAN__", pg: false },
-            { id: "pregnancy", label: "🤰  Pregnancy Schedule", prompt: "What should I expect during my current pregnancy week?", pg: true },
-            { id: "voice", label: `🎙️  Voice ${autoSpeakVoice ? "(ON)" : "(OFF)"}`, prompt: "__VOICE__", pg: false },
+            { id: "pregnancy", label: "🌸  Pregnancy Schedule", prompt: "What should I expect during my current pregnancy week?", pg: true },
+            { id: "voice", label: `🎤  Voice ${autoSpeakVoice ? "(ON)" : "(OFF)"}`, prompt: "__VOICE__", pg: false },
           ].map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              disabled={chat.isLoading}
+            <button key={a.id} type="button" disabled={chat.isLoading}
               onClick={() => {
                 if (a.prompt === "__SCAN__") { setIsScanModalOpen(true); return; }
                 if (a.prompt === "__VOICE__") { handleToggleAutoSpeak(); return; }
                 sendMessage(a.prompt, a.pg);
               }}
-              className={`inline-flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer border ${
-                a.id === "voice" && autoSpeakVoice
-                  ? "bg-violet-500/15 border-violet-500/30 text-violet-300"
-                  : "bg-white/[0.04] border-white/[0.08] text-white/70 hover:text-white hover:bg-white/[0.08]"
-              } ${chat.isLoading ? "opacity-50 cursor-not-allowed" : ""}`}
-            >
+              style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 12,
+                background: a.id === "voice" && autoSpeakVoice ? "rgba(139,92,246,0.10)" : "rgba(255,255,255,0.04)",
+                border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.62)",
+                fontSize: 13, fontWeight: 600, cursor: chat.isLoading ? "not-allowed" : "pointer",
+                opacity: chat.isLoading ? 0.5 : 1, transition: "all 150ms ease" }}>
               {a.label}
             </button>
           ))}
         </div>
 
         {voiceError && (
-          <p className="mt-3.5 text-xs text-rose-400 text-center">{voiceError}</p>
+          <p style={{ marginTop: 14, fontSize: 12, color: "#f87171", textAlign: "center" }}>{voiceError}</p>
         )}
       </section>
 
-      {/* Medication section */}
-      <section className="mt-2 sm:mt-4 w-full">
-        <MedicationDashboard
-          medications={medications}
+      <section style={{ marginTop: 8 }}>
+        <MedicationDashboard medications={medications}
           onOpenScanModal={() => setIsScanModalOpen(true)}
           onOpenManualModal={() => setIsManualMedModalOpen(true)}
           onToggleStatus={handleToggleMedStatus}
-          onAskGrodAboutMed={(q) => sendMessage(q, false)}
-        />
+          onAskGrodAboutMed={(q) => sendMessage(q, false)} />
       </section>
 
-      {/* Responsive Right-Side Cards for Mobile and Tablet (< xl) */}
-      <section className="xl:hidden mt-8 sm:mt-10 flex flex-col gap-4 w-full">
-        <DailyTipCard />
-        <RemindersCard medications={medications} onAddMedication={() => setIsManualMedModalOpen(true)} />
-        <HealthSummaryCard medications={medications} onViewProfile={() => setActivePage("health-profile")} />
-      </section>
-
-      <footer className="mt-10 sm:mt-12 pt-5 border-t border-white/[0.05] flex justify-between items-center flex-wrap gap-3">
-        <p className="text-[11px] sm:text-xs text-white/25">© 2026 Ask Grod · All rights reserved.</p>
-        <div className="flex gap-4 sm:gap-5">
+      <footer style={{ marginTop: 48, paddingTop: 20, borderTop: "1px solid rgba(255,255,255,0.05)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+        <p style={{ fontSize: 12, color: "rgba(255,255,255,0.22)" }}>© 2026 Ask Grod · All rights reserved.</p>
+        <div style={{ display: "flex", gap: 20 }}>
           {["Privacy Policy", "Terms of Service"].map((lbl) => (
-            <button key={lbl} type="button" className="text-[11px] sm:text-xs text-white/30 hover:text-white/60 transition cursor-pointer">
-              {lbl}
-            </button>
+            <button key={lbl} type="button" style={{ background: "none", border: "none", fontSize: 12, color: "rgba(255,255,255,0.28)", cursor: "pointer", padding: 0 }}>{lbl}</button>
           ))}
         </div>
       </footer>
     </div>
   );
 
-  /* Main render */
+  /* ─── Main render ────────────────────────────────────────────────── */
   return (
-    <div className="flex min-h-screen bg-[#080d11] overflow-x-hidden w-full max-w-full">
-      {/* Sidebar (Overlay drawer on mobile < lg, collapsible on desktop lg+) */}
+    <div style={{ display: "flex", minHeight: "100vh", background: "#080d11" }}>
+      {/* Sidebar */}
       <Sidebar
         activeMode={activeMode}
         onModeChange={setActiveMode}
@@ -536,99 +466,82 @@ export function GrodDashboard() {
         onToggleCollapse={handleToggleSidebar}
       />
 
-      {/* Main Area */}
+      {/* Main area (offset by sidebar on lg+) */}
       <div
         style={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          minHeight: "100vh",
           marginLeft: isSidebarCollapsed ? 72 : 240,
           transition: "margin-left 250ms cubic-bezier(0.4, 0, 0.2, 1)",
         }}
-        className="flex-1 flex flex-col min-h-screen max-lg:!ml-0 w-full min-w-0 overflow-x-hidden"
+        className="max-lg:!ml-0"
       >
-        {/* Top Header */}
-        <header
-          style={{
-            background: "rgba(8,13,17,0.94)",
-            backdropFilter: "blur(20px)",
-            WebkitBackdropFilter: "blur(20px)",
-            borderBottom: "1px solid rgba(255,255,255,0.06)",
-          }}
-          className="sticky top-0 z-40 px-3.5 sm:px-6 md:px-7 flex items-center justify-between h-[64px] sm:h-[68px] flex-shrink-0 w-full"
-        >
-          {/* Header Title (with space for hamburger on mobile) */}
-          <div className="pl-12 lg:pl-0 min-w-0">
-            <h1 className="text-sm sm:text-base font-bold text-white leading-tight truncate">
+
+        {/* ─── Top Header ─── */}
+        <header style={{
+          position: "sticky", top: 0, zIndex: 40,
+          background: "rgba(8,13,17,0.93)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)",
+          borderBottom: "1px solid rgba(255,255,255,0.06)",
+          padding: "0 28px", display: "flex", alignItems: "center", justifyContent: "space-between", height: 68, flexShrink: 0,
+        }}>
+          <div style={{ paddingLeft: 44 }} className="lg:pl-0">
+            <h1 style={{ fontSize: 16, fontWeight: 700, color: "#fff", lineHeight: 1 }}>
               {activePage === "home" && "Dashboard"}
               {activePage === "medications" && "Medications"}
               {activePage === "reminders" && "Reminders"}
               {activePage === "health-profile" && "Health Profile"}
               {activePage === "history" && "History"}
             </h1>
-            <p className="text-[10px] sm:text-[11px] text-white/35 mt-0.5 hidden xs:block truncate">
-              {new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
+            <p style={{ fontSize: 11, color: "rgba(255,255,255,0.32)", marginTop: 3 }}>
+              {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
             </p>
           </div>
 
-          {/* Header Actions */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 md:gap-3 flex-shrink-0">
-            {/* Live Voice Status Indicator */}
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             {(voiceState === "listening" || voiceState === "speaking") && (
-              <div
-                className={`flex items-center gap-1.5 px-2 sm:px-3 py-1 rounded-full text-xs font-semibold border ${
-                  voiceState === "listening"
-                    ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
-                    : "bg-violet-500/15 border-violet-500/30 text-violet-300"
-                }`}
-              >
-                <span className={`w-1.5 h-1.5 rounded-full ${voiceState === "listening" ? "bg-emerald-400" : "bg-violet-400"}`} />
-                <span className="hidden sm:inline text-[11px]">
-                  {voiceState === "listening" ? (liveTranscript || "Listening...") : "Speaking..."}
+              <div style={{
+                display: "flex", alignItems: "center", gap: 6, padding: "5px 12px", borderRadius: 9999,
+                background: voiceState === "listening" ? "rgba(16,185,129,0.12)" : "rgba(139,92,246,0.12)",
+                border: `1px solid ${voiceState === "listening" ? "rgba(16,185,129,0.30)" : "rgba(139,92,246,0.30)"}`,
+              }}>
+                <span style={{ width: 7, height: 7, borderRadius: "50%", background: voiceState === "listening" ? "#10b981" : "#8b5cf6" }} />
+                <span style={{ fontSize: 11, fontWeight: 600, color: voiceState === "listening" ? "#10b981" : "#a78bfa" }}>
+                  {voiceState === "listening" ? (liveTranscript || "Listening…") : "Speaking…"}
                 </span>
-                <button
-                  type="button"
-                  onClick={voiceState === "listening" ? stopVoiceInput : handleStopSpeaking}
-                  className="text-white/60 hover:text-white text-[10px] sm:text-[11px] ml-1 font-bold cursor-pointer"
-                >
+                <button type="button" onClick={voiceState === "listening" ? stopVoiceInput : handleStopSpeaking}
+                  style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(255,255,255,0.5)", fontSize: 11, marginLeft: 2 }}>
                   Stop
                 </button>
               </div>
             )}
 
-            {/* Ask Gemini Quick Tip */}
-            <button
-              type="button"
-              onClick={() => sendMessage("Give me a personalised health tip for today.", false)}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs sm:text-sm font-semibold hover:bg-emerald-500/20 transition cursor-pointer"
-              title="Ask Gemini for a daily health tip"
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <button type="button" onClick={() => sendMessage("Give me a personalised health tip for today.", false)}
+              style={{ display: "flex", alignItems: "center", gap: 7, padding: "8px 16px", borderRadius: 10,
+                background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.20)", color: "#10b981",
+                fontSize: 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", transition: "all 150ms ease" }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M12 2L2 7l10 5 10-5-10-5z" fill="currentColor" opacity="0.8" />
                 <path d="M2 17l10 5 10-5M2 12l10 5 10-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              <span className="hidden md:inline">Ask Gemini</span>
+              <span className="hidden sm:inline">Ask Gemini</span>
             </button>
 
-            {/* Auto-Speak Audio Toggle */}
-            <button
-              type="button"
-              onClick={handleToggleAutoSpeak}
-              title={`Voice audio: ${autoSpeakVoice ? "ON" : "OFF"}`}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer border ${
-                autoSpeakVoice
-                  ? "bg-violet-500/15 border-violet-500/30 text-violet-300"
-                  : "bg-white/[0.04] border-white/[0.08] text-white/40 hover:text-white"
-              }`}
-            >
-              🔊 <span className="hidden sm:inline">{autoSpeakVoice ? "ON" : "OFF"}</span>
+            <button type="button" onClick={handleToggleAutoSpeak} title={`Voice audio: ${autoSpeakVoice ? "ON" : "OFF"}`}
+              style={{ padding: "7px 12px", borderRadius: 9, fontSize: 12, fontWeight: 600, cursor: "pointer", transition: "all 150ms ease",
+                background: autoSpeakVoice ? "rgba(139,92,246,0.12)" : "rgba(255,255,255,0.04)",
+                border: autoSpeakVoice ? "1px solid rgba(139,92,246,0.25)" : "1px solid rgba(255,255,255,0.08)",
+                color: autoSpeakVoice ? "#a78bfa" : "rgba(255,255,255,0.4)" }}>
+              🔊 <span className="hidden md:inline">{autoSpeakVoice ? "ON" : "OFF"}</span>
             </button>
 
-            {/* Profile Avatar */}
-            <button
-              type="button"
-              aria-label="User profile"
-              onClick={() => setActivePage("health-profile")}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center flex-shrink-0 bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(16,185,129,0.9)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <button type="button" aria-label="User profile" style={{
+              width: 38, height: 38, borderRadius: "50%", cursor: "pointer", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center",
+              background: "linear-gradient(135deg,rgba(16,185,129,0.25) 0%,rgba(5,150,105,0.15) 100%)",
+              border: "1.5px solid rgba(16,185,129,0.25)",
+            }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(16,185,129,0.9)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                 <circle cx="12" cy="7" r="4" />
               </svg>
@@ -636,27 +549,29 @@ export function GrodDashboard() {
           </div>
         </header>
 
-        {/* Content Area */}
-        <div className="flex-1 flex overflow-hidden w-full max-w-full">
+        {/* ─── Content Row ─── */}
+        <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
+
           {/* Main scrollable column */}
-          <main className="flex-1 overflow-y-auto px-3.5 sm:px-6 md:px-8 py-5 sm:py-7 md:py-8 min-w-0 w-full max-w-full">
+          <div style={{ flex: 1, overflowY: "auto", padding: "32px 28px 40px", minWidth: 0 }}>
             {activePage === "medications" && renderMedicationsPage()}
             {activePage === "health-profile" && renderHealthProfilePage()}
             {(activePage === "home" || activePage === "history" || activePage === "reminders") && (
               hasMessages ? renderHomeChatState() : renderHomeEmptyState()
             )}
-          </main>
+          </div>
 
-          {/* Right info column (Preserved on desktop xl+) */}
+          {/* Right info column (hidden < xl) */}
           <aside
+            className="max-xl:hidden"
             style={{
-              width: 280,
-              minWidth: 280,
+              width: 280, minWidth: 280, flexShrink: 0,
+              padding: "32px 20px 40px",
               borderLeft: "1px solid rgba(255,255,255,0.06)",
+              overflowY: "auto",
+              display: "flex", flexDirection: "column", gap: 16,
               background: "rgba(6,10,14,0.55)",
-            }}
-            className="hidden xl:flex flex-col gap-4 p-7 overflow-y-auto flex-shrink-0"
-          >
+            }}>
             <DailyTipCard />
             <RemindersCard medications={medications} onAddMedication={() => setIsManualMedModalOpen(true)} />
             <HealthSummaryCard medications={medications} onViewProfile={() => setActivePage("health-profile")} />
@@ -664,24 +579,10 @@ export function GrodDashboard() {
         </div>
       </div>
 
-      {/* Modals */}
-      <PregnancyOnboardingModal
-        isOpen={isOnboardingOpen}
-        onClose={() => setIsOnboardingOpen(false)}
-        onSave={handleSaveProfile}
-        initialProfile={profile}
-      />
-      <PrescriptionScannerModal
-        isOpen={isScanModalOpen}
-        onClose={() => setIsScanModalOpen(false)}
-        onConfirmMedications={handleConfirmBatchMedications}
-      />
-      <ManualMedicationModal
-        isOpen={isManualMedModalOpen}
-        onClose={() => setIsManualMedModalOpen(false)}
-        onSave={handleAddMedication}
-      />
+      {/* ─── Modals ─── */}
+      <PregnancyOnboardingModal isOpen={isOnboardingOpen} onClose={() => setIsOnboardingOpen(false)} onSave={handleSaveProfile} initialProfile={profile} />
+      <PrescriptionScannerModal isOpen={isScanModalOpen} onClose={() => setIsScanModalOpen(false)} onConfirmMedications={handleConfirmBatchMedications} />
+      <ManualMedicationModal isOpen={isManualMedModalOpen} onClose={() => setIsManualMedModalOpen(false)} onSave={handleAddMedication} />
     </div>
   );
 }
-

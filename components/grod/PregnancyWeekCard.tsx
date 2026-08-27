@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import type { WeekInfo } from "@/types";
@@ -14,7 +14,7 @@ export function PregnancyWeekCard({ currentWeek }: PregnancyWeekCardProps) {
 
   return (
     <div
-      className="w-full max-w-full rounded-2xl p-4 sm:p-5 flex flex-col gap-4"
+      className="w-full rounded-2xl p-5 flex flex-col gap-4"
       style={{
         background: "linear-gradient(135deg, rgba(244,63,94,0.06) 0%, var(--surface-card) 100%)",
         border: "1px solid rgba(244,63,94,0.2)",
@@ -22,7 +22,7 @@ export function PregnancyWeekCard({ currentWeek }: PregnancyWeekCardProps) {
       }}
     >
       {/* Top row: Section label & baby comparison */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span
             className="w-2 h-2 rounded-full"
@@ -30,7 +30,7 @@ export function PregnancyWeekCard({ currentWeek }: PregnancyWeekCardProps) {
             aria-hidden="true"
           />
           <p className="section-label" style={{ color: "var(--clr-rose-400)" }}>
-            This Week · Week {info.week}
+            This Week • Week {info.week}
           </p>
         </div>
         <span
@@ -47,12 +47,12 @@ export function PregnancyWeekCard({ currentWeek }: PregnancyWeekCardProps) {
 
       {/* Heading */}
       <div>
-        <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">{info.title}</h3>
+        <h3 className="text-base font-bold text-white tracking-tight">{info.title}</h3>
         <p className="text-xs text-white/70 mt-1 leading-relaxed">{info.overview}</p>
       </div>
 
-      {/* Tabs (Horizontal scrollable on narrow mobile) */}
-      <div className="flex items-center gap-1.5 border-b pb-2 overflow-x-auto no-scrollbar max-w-full" style={{ borderColor: "var(--border-subtle)" }}>
+      {/* Tabs */}
+      <div className="flex items-center gap-1.5 border-b pb-2" style={{ borderColor: "var(--border-subtle)" }}>
         {[
           { id: "overview", label: "Overview" },
           { id: "changes", label: "Common Changes" },
@@ -63,7 +63,7 @@ export function PregnancyWeekCard({ currentWeek }: PregnancyWeekCardProps) {
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id as any)}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer flex-shrink-0 whitespace-nowrap ${
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
               activeTab === tab.id
                 ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
                 : "text-white/40 hover:text-white"
