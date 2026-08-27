@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import type { VoiceState } from "@/types";
@@ -63,10 +63,10 @@ export function AskGrodInput({
   return (
     <form
       onSubmit={handleSubmit}
-      className={["w-full", className].filter(Boolean).join(" ")}
+      className={["w-full max-w-full", className].filter(Boolean).join(" ")}
     >
       <div
-        className="w-full flex items-center gap-3 px-5 py-4 rounded-2xl transition-all duration-200"
+        className="w-full max-w-full flex items-center gap-2 sm:gap-3 px-3.5 sm:px-5 py-3 sm:py-4 rounded-2xl transition-all duration-200"
         style={{
           background: isListening ? "rgba(20, 184, 166, 0.08)" : "var(--surface-card)",
           border: isListening ? "1px solid var(--clr-teal-500)" : "1px solid var(--border-default)",
@@ -83,7 +83,7 @@ export function AskGrodInput({
           aria-label={isListening ? "Stop voice input" : "Start voice input"}
           title={isListening ? "Stop listening" : "Tap to speak to Grod"}
           disabled={isLoading}
-          className={`relative flex-shrink-0 transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 p-1 rounded-lg ${
+          className={`relative flex-shrink-0 transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 p-1 sm:p-1.5 rounded-lg ${
             isListening ? "text-rose-400 bg-rose-500/15" : "text-white/40 hover:text-teal-400"
           }`}
         >
@@ -114,7 +114,7 @@ export function AskGrodInput({
           placeholder={displayPlaceholder}
           aria-label="Ask Grod a question"
           disabled={isLoading || isListening}
-          className="w-full bg-transparent text-sm outline-none min-w-0 disabled:cursor-not-allowed text-white placeholder-white/30"
+          className="flex-1 min-w-0 bg-transparent text-sm leading-normal outline-none disabled:cursor-not-allowed text-white placeholder-white/30"
           maxLength={2000}
           autoComplete="off"
         />

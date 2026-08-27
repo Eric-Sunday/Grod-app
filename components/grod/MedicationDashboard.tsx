@@ -232,8 +232,7 @@ export function MedicationDashboard({
           display: "flex",
           alignItems: "center",
           gap: 6,
-          borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
-          paddingBottom: 10,
+          borderBottom: "1px solid rgba(255, 255, 255, 0.06)", paddingBottom: 10, overflowX: "auto", maxWidth: "100%",
         }}
       >
         {[
