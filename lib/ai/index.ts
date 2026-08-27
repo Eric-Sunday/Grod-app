@@ -1,18 +1,25 @@
 ﻿/**
  * lib/ai/index.ts
- * Server-side Gemini client wrapper using the Google Gen AI Interactions API.
+ * Server-side Gemini client wrapper with modular system instruction builder.
  * NEVER import this file in client components.
  *
  * SDK: @google/genai (v2.x)
- * API: ai.interactions.create()
+ * Model: gemini-3.6-flash
  */
 
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, HarmCategory, HarmBlockThreshold } from "@google/genai";
 import type { ChatMessage, HealthRiskLevel, HealthIntent, PregnancyContext, MedicationRecord } from "@/types";
 import { buildPregnancyContext } from "@/lib/pregnancy";
 import { buildMedicationContext } from "@/lib/medications";
 
-const MODEL_NAME = "gemini-2.0-flash";
+const MODEL_NAME = "gemini-3.6-flash";
+
+const SAFETY_SETTINGS = [
+  { category: HarmCategory.HARM_CATEGORY_HARASSMENT,        threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+  { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,       threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+  { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+  { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+];
 
 // =============================================================================
 // MODULAR SYSTEM INSTRUCTION BLOCKS
@@ -132,7 +139,7 @@ export class GrodAIError extends Error {
 
 
 // =============================================================================
-// MAIN GEMINI CALL VIA INTERACTIONS API
+// MAIN GEMINI CALL
 // =============================================================================
 
 export interface SendOptions {
@@ -143,8 +150,8 @@ export interface SendOptions {
 }
 
 /**
- * Send the conversation to Gemini using the official Interactions API:
- * ai.interactions.create({ model, input })
+ * Send the conversation to Gemini with the appropriate modular system
+ * instruction derived from the safety classifier result, pregnancy context, and medication context.
  *
  * Server-only. Never call from client components.
  */
@@ -162,43 +169,41 @@ export async function sendToGemini(
 
   const systemInstruction = buildSystemInstruction(options);
 
+  const ai = new GoogleGenAI({ apiKey });
+
+  const history = messages.slice(0, -1).map((m) => ({
+    role: m.role === "assistant" ? "model" : "user",
+    parts: [{ text: m.content }],
+  }));
+
   const lastMessage = messages[messages.length - 1];
   if (!lastMessage || lastMessage.role !== "user") {
     throw new GrodAIError("Last message must be from the user.", "API_ERROR");
   }
 
-  // Format full context with system instructions and prior conversation history
-  const historyText = messages.length > 1
-    ? messages
-        .slice(0, -1)
-        .map((m) => `${m.role === "assistant" ? "Grod" : "User"}: ${m.content}`)
-        .join("\n\n")
-    : "";
-
-  const prompt = [
-    `[System Instructions]\n${systemInstruction}`,
-    historyText ? `[Conversation History]\n${historyText}` : "",
-    `[Current User Message]\n${lastMessage.content}`,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-
-  const ai = new GoogleGenAI({ apiKey });
-
   try {
-    // Official Google Gen AI Interactions API
-    const interaction = await ai.interactions.create({
+    const chat = ai.chats.create({
       model: MODEL_NAME,
-      input: prompt,
+      config: {
+        systemInstruction,
+        safetySettings: SAFETY_SETTINGS,
+      },
+      history,
     });
 
-    const text = interaction.output_text?.trim();
+    const result = await chat.sendMessage({ message: lastMessage.content });
 
-    if (!text || text.length === 0) {
+    const finishReason = result.candidates?.[0]?.finishReason;
+    if (finishReason === "SAFETY") {
+      throw new GrodAIError("Response blocked by safety filter.", "SAFETY_BLOCK");
+    }
+
+    const text = result.text;
+    if (!text || text.trim().length === 0) {
       throw new GrodAIError("Empty response from AI.", "EMPTY_RESPONSE");
     }
 
-    return text;
+    return text.trim();
   } catch (err: unknown) {
     if (err instanceof GrodAIError) throw err;
 

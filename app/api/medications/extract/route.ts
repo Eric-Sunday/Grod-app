@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
     const ai = new GoogleGenAI({ apiKey });
 
     const result = await ai.models.generateContent({
-      model: "gemini-2.0-flash",
+      model: "gemini-3.6-flash",
       config: {
         systemInstruction: PRESCRIPTION_EXTRACTION_SYSTEM_PROMPT,
         responseMimeType: "application/json",
@@ -213,3 +213,4 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
